@@ -1,0 +1,263 @@
+// prisma/schema.prisma
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ==================== ENUMS ====================
+
+enum UserRole {
+  ADMIN
+  MODERATOR
+  CUSTOMER
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  PROCESSING
+  SHIPPED
+  DELIVERED
+  CANCELLED
+}
+
+enum PaymentMethod {
+  CARD
+  TRANSFER
+  WALLET
+  CASH_ON_DELIVERY
+}
+
+// ==================== MODELS ====================
+
+model User {
+  id        String     @id @default(cuid())
+  email     String     @unique
+  password  String
+  name      String
+  phone     String?
+  avatar    String?
+  role      UserRole   @default(CUSTOMER)
+  status    UserStatus @default(ACTIVE)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  addresses Address[]
+  orders    Order[]
+
+  @@map("users")
+}
+
+model Category {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  icon      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  products Product[]
+
+  @@map("categories")
+}
+
+model Brand {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  logo      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  products Product[]
+
+  @@map("brands")
+}
+
+model Product {
+  id           String   @id @default(cuid())
+  name         String
+  slug         String   @unique
+  description  String?
+  price        Decimal  @db.Decimal(10, 2)
+  comparePrice Decimal? @db.Decimal(10, 2)
+  stock        Int      @default(0)
+  images       String[]
+  specs        Json?
+  isNew        Boolean  @default(false)
+  isFeatured   Boolean  @default(false)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  categoryId String
+  category   Category @relation(fields: [categoryId], references: [id])
+
+  brandId String
+  brand   Brand @relation(fields: [brandId], references: [id])
+
+  orderItems OrderItem[]
+
+  @@index([categoryId])
+  @@index([brandId])
+  @@index([slug])
+  @@map("products")
+}
+
+model Address {
+  id        String   @id @default(cuid())
+  label     String
+  name      String
+  phone     String
+  address   String
+  city      String
+  state     String
+  zipCode   String
+  isDefault Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  orders Order[]
+
+  @@index([userId])
+  @@map("addresses")
+}
+
+model Order {
+  id              String      @id @default(cuid())
+  orderNumber     String      @unique
+  status          OrderStatus @default(PENDING)
+  subtotal        Decimal     @db.Decimal(10, 2)
+  shipping        Decimal     @db.Decimal(10, 2)
+  total           Decimal     @db.Decimal(10, 2)
+  paymentMethod        String
+  documentType         String      @default("BOLETA")
+  customerDocument     String?
+  customerBusinessName String?
+  deliveryType         String      @default("SHIPPING")
+  shippingCarrier      String?
+  trackingNumber       String?
+  stripeSessionId      String?
+  paymentReference     String?
+  paymentOperationCode String?
+  paymentDate          String?
+  paymentReceiptUrl    String?
+  notes                String?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id])
+
+  addressId String
+  address   Address @relation(fields: [addressId], references: [id])
+
+  items OrderItem[]
+
+  @@index([userId])
+  @@index([orderNumber])
+  @@map("orders")
+}
+
+model OrderItem {
+  id       String  @id @default(cuid())
+  name     String
+  price    Decimal @db.Decimal(10, 2)
+  quantity Int
+  total    Decimal @db.Decimal(10, 2)
+
+  orderId String
+  order   Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  productId String
+  product   Product @relation(fields: [productId], references: [id])
+
+  @@index([orderId])
+  @@map("order_items")
+}
+
+model StoreSettings {
+  id                     String   @id @default("default")
+  storeName              String   @default("BasicTechShop")
+  storeEmail             String   @default("info@basictechshop.com")
+  storePhone             String   @default("+51 999 888 777")
+  storeAddress           String   @default("Av. Tecnologia 123, Lima")
+  storeDescription       String   @default("Tu tienda de tecnologia de confianza")
+  timezone               String   @default("america-lima")
+  currency               String   @default("pen")
+  stripeEnabled          Boolean  @default(true)
+  stripePublicKey        String?
+  stripeSecretKeyEnc     String?
+  mercadoPagoEnabled     Boolean  @default(false)
+  mercadoPagoPublicKey   String?
+  mercadoPagoTokenEnc    String?
+  bankTransferEnabled    Boolean  @default(true)
+  bankTransferInfo       Json?
+  digitalWalletEnabled   Boolean  @default(true)
+  digitalWalletInfo      Json?
+  cashOnDeliveryEnabled  Boolean  @default(true)
+  cashOnDeliveryInfo     String?
+  storePickupEnabled     Boolean  @default(true)
+  storePickupInfo        String?
+  pagoEfectivoEnabled    Boolean  @default(false)
+  pagoEfectivoInfo       String?
+  customPaymentMethods   Json?
+  standardShippingEnabled Boolean @default(true)
+  standardShippingRate    Decimal @default(15.00) @db.Decimal(10, 2)
+  freeShippingThreshold   Decimal @default(200.00) @db.Decimal(10, 2)
+  olvaEnabled            Boolean  @default(false)
+  olvaApiUrl             String?
+  olvaApiKeyEnc          String?
+  olvaClientCode         String?
+  olvaBaseRate           Decimal  @default(18.00) @db.Decimal(10, 2)
+  shalomEnabled          Boolean  @default(false)
+  shalomApiUrl           String?
+  shalomApiKeyEnc        String?
+  shalomClientCode       String?
+  shalomBaseRate         Decimal  @default(12.00) @db.Decimal(10, 2)
+  geminiApiKeyEnc        String?
+  geminiModel            String   @default("gemini-2.5-flash")
+  storeRuc               String?
+  smtpHost               String?
+  smtpPort               Int      @default(587)
+  smtpUser               String?
+  smtpPassEnc            String?
+  smtpFromEmail          String?
+  homePromos             Json?
+  updatedAt              DateTime @updatedAt
+
+  @@map("store_settings")
+}
+
+model HeroSlide {
+  id          String   @id @default(cuid())
+  badge       String   @default("Destacado")
+  title       String
+  subtitle    String   @default("")
+  description String   @default("")
+  cta         String   @default("Ver Productos")
+  href        String   @default("/products")
+  gradient    String   @default("from-violet-900 via-purple-900 to-slate-900")
+  image       String
+  order       Int      @default(0)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([order])
+  @@map("hero_slides")
+}
